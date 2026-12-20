@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Personal library goals and workspace state for a signed-in Shelfmark user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name."
+        },
+        "yearlyGameGoal": {
+          "type": "integer",
+          "description": "Target number of games to complete this year."
+        },
+        "yearlyBookGoal": {
+          "type": "integer",
+          "description": "Target number of books to read this year."
+        },
+        "starterSeeded": {
+          "type": "boolean",
+          "description": "Whether the curated starter shelf has been imported once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "yearlyGameGoal",
+        "yearlyBookGoal",
+        "starterSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MediaEntry": {
+      "title": "MediaEntry",
+      "description": "A tracked game or book in the user's personal catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the entry owner."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["game", "book"],
+          "description": "Whether this entry is a video game or a book."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Title of the game or book."
+        },
+        "creator": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Developer/studio for games or author for books."
+        },
+        "platformOrFormat": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Platform (PC, PS5, Switch) or book format (Hardcover, Kindle, Audiobook)."
+        },
+        "genre": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Primary genre or category."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "backlog", "paused", "dropped"],
+          "description": "Current tracking state."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Personal score from 0 (unrated) to 10."
+        },
+        "progressCurrent": {
+          "type": "number",
+          "description": "Hours played (game) or pages read (book)."
+        },
+        "progressTotal": {
+          "type": "number",
+          "description": "Estimated total hours or total page count (0 if open-ended)."
+        },
+        "releaseYear": {
+          "type": "integer",
+          "description": "Release or publication year (0 if unset)."
+        },
+        "startedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "ISO date string YYYY-MM-DD when started."
+        },
+        "finishedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "ISO date string YYYY-MM-DD when finished."
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Cover artwork path or image URL."
+        },
+        "accentHue": {
+          "type": "string",
+          "enum": ["cobalt", "emerald", "amber", "crimson", "slate", "indigo"],
+          "description": "Typographic cover fallback hue."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Personal review, highlights, or thoughts."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 8 short custom tags."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether this item is pinned as a favorite."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "mediaType",
+        "title",
+        "creator",
+        "platformOrFormat",
+        "genre",
+        "status",
+        "rating",
+        "progressCurrent",
+        "progressTotal",
+        "releaseYear",
+        "startedAt",
+        "finishedAt",
+        "coverUrl",
+        "accentHue",
+        "notes",
+        "tags",
+        "favorite",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SessionLog": {
+      "title": "SessionLog",
+      "description": "A play or reading session milestone recorded under a media entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the session log owner."
+        },
+        "entryId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent MediaEntry document ID."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Short summary of the play or reading session."
+        },
+        "deltaAmount": {
+          "type": "number",
+          "description": "Hours played or pages read during this session."
+        },
+        "loggedDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "ISO date YYYY-MM-DD of the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "ownerId",
+        "entryId",
+        "note",
+        "deltaAmount",
+        "loggedDate",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user library settings and annual goals."
+    },
+    "/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/MediaEntry" },
+      "description": "Tracked games and books belonging to authenticated users."
+    },
+    "/entries/{entryId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/SessionLog" },
+      "description": "Play and reading session logs scoped under a parent media entry."
+    }
+  }
+}

@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidOptionalDate(val) {
+      return val is string && val.size() <= 10 && (val == '' || val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'displayName', 'yearlyGameGoal', 'yearlyBookGoal', 'starterSeeded', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'displayName', 'yearlyGameGoal', 'yearlyBookGoal', 'starterSeeded', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid && data.ownerId == userId &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+      data.yearlyGameGoal is int && data.yearlyGameGoal >= 0 && data.yearlyGameGoal <= 500 &&
+      data.yearlyBookGoal is int && data.yearlyBookGoal >= 0 && data.yearlyBookGoal <= 500 &&
+      data.starterSeeded is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMediaEntry(data) {
+      return data.keys().hasAll([
+        'ownerId', 'mediaType', 'title', 'creator', 'platformOrFormat', 'genre',
+        'status', 'rating', 'progressCurrent', 'progressTotal', 'releaseYear',
+        'startedAt', 'finishedAt', 'coverUrl', 'accentHue', 'notes', 'tags',
+        'favorite', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'mediaType', 'title', 'creator', 'platformOrFormat', 'genre',
+        'status', 'rating', 'progressCurrent', 'progressTotal', 'releaseYear',
+        'startedAt', 'finishedAt', 'coverUrl', 'accentHue', 'notes', 'tags',
+        'favorite', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+      data.mediaType in ['game', 'book'] &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+      data.creator is string && data.creator.size() <= 120 &&
+      data.platformOrFormat is string && data.platformOrFormat.size() <= 60 &&
+      data.genre is string && data.genre.size() <= 60 &&
+      data.status in ['active', 'completed', 'backlog', 'paused', 'dropped'] &&
+      (data.rating is int || data.rating is float) && data.rating >= 0 && data.rating <= 10 &&
+      (data.progressCurrent is int || data.progressCurrent is float) && data.progressCurrent >= 0 && data.progressCurrent <= 100000 &&
+      (data.progressTotal is int || data.progressTotal is float) && data.progressTotal >= 0 && data.progressTotal <= 100000 &&
+      data.releaseYear is int && (data.releaseYear == 0 || (data.releaseYear >= 1950 && data.releaseYear <= 2100)) &&
+      isValidOptionalDate(data.startedAt) &&
+      isValidOptionalDate(data.finishedAt) &&
+      data.coverUrl is string && data.coverUrl.size() <= 500 &&
+      data.accentHue in ['cobalt', 'emerald', 'amber', 'crimson', 'slate', 'indigo'] &&
+      data.notes is string && data.notes.size() <= 2000 &&
+      data.tags is list && data.tags.size() <= 8 &&
+      (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 32)) &&
+      data.favorite is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSessionLog(data, entryId) {
+      return data.keys().hasAll([
+        'ownerId', 'entryId', 'note', 'deltaAmount', 'loggedDate', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'entryId', 'note', 'deltaAmount', 'loggedDate', 'createdAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+      data.entryId is string && data.entryId.size() <= 128 && data.entryId == entryId &&
+      data.note is string && data.note.size() >= 1 && data.note.size() <= 500 &&
+      (data.deltaAmount is int || data.deltaAmount is float) && data.deltaAmount >= 0 && data.deltaAmount <= 5000 &&
+      isValidOptionalDate(data.loggedDate) && data.loggedDate.size() == 10 &&
+      data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'yearlyGameGoal', 'yearlyBookGoal', 'updatedAt']) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['starterSeeded', 'updatedAt']) &&
+            existing().starterSeeded == false &&
+            incoming().starterSeeded == true
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /entries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(entryId) &&
+        isValidMediaEntry(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(entryId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidMediaEntry(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().mediaType == existing().mediaType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['progressCurrent', 'status', 'finishedAt', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'notes', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'creator', 'platformOrFormat', 'genre', 'status', 'rating',
+            'progressCurrent', 'progressTotal', 'releaseYear', 'startedAt', 'finishedAt',
+            'coverUrl', 'accentHue', 'notes', 'tags', 'favorite', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+
+      match /logs/{logId} {
+        allow get: if isValidId(entryId) &&
+          isValidId(logId) &&
+          isSignedIn() &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/entries/$(entryId)).data.ownerId == request.auth.uid;
+        allow list: if isValidId(entryId) &&
+          isSignedIn() &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/entries/$(entryId)).data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(entryId) &&
+          isValidId(logId) &&
+          isValidSessionLog(incoming(), entryId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/entries/$(entryId)) &&
+          get(/databases/$(database)/documents/entries/$(entryId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(entryId) &&
+          isValidId(logId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/entries/$(entryId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
